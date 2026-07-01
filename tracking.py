@@ -2,7 +2,7 @@ import cv2
 import time
 
 # -------------------------------------
-# Load the Haar Cascade face detector
+# Load the face detector
 # -------------------------------------
 faceCascade = cv2.CascadeClassifier(
     cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
@@ -18,15 +18,25 @@ if faceCascade.empty():
 cap = cv2.VideoCapture(0)
 
 if not cap.isOpened():
-    print("Error: Cannot open camera")
+    print("Cannot open camera.")
     exit()
 
-# Set webcam resolution
-cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+# Camera settings
+cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+cap.set(cv2.CAP_PROP_FPS, 60)
+cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
 # Variables for FPS
-previous_time = time.time()
+prev_time = time.time()
+
+# Variables for smooth tracking
+smooth_x = 0
+smooth_y = 0
+smooth_w = 0
+smooth_h = 0
+
+SMOOTHING = 0.25  # Increase for faster movement, decrease for smoother motion
 
 # -------------------------------------
 # Main Loop
@@ -39,51 +49,57 @@ while True:
         print("Failed to read frame.")
         break
 
-    # Mirror image
+    # Mirror effect
     frame = cv2.flip(frame, 1)
 
     # Convert to grayscale
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
-    # Improve lighting
+    # Improve contrast
     gray = cv2.equalizeHist(gray)
-
-    # Reduce image noise
-    gray = cv2.GaussianBlur(gray, (5, 5), 0)
 
     # Detect faces
     faces = faceCascade.detectMultiScale(
         gray,
         scaleFactor=1.1,
-        minNeighbors=6,
-        minSize=(80, 80)
+        minNeighbors=5,
+        minSize=(40, 40)
     )
 
-    # Draw rectangles
-    for (x, y, w, h) in faces:
+    if len(faces) > 0:
 
+        # Track only the largest face
+        x, y, w, h = max(faces, key=lambda face: face[2] * face[3])
+
+        # Smooth rectangle movement
+        smooth_x = int(smooth_x + (x - smooth_x) * SMOOTHING)
+        smooth_y = int(smooth_y + (y - smooth_y) * SMOOTHING)
+        smooth_w = int(smooth_w + (w - smooth_w) * SMOOTHING)
+        smooth_h = int(smooth_h + (h - smooth_h) * SMOOTHING)
+
+        # Draw rectangle
         cv2.rectangle(
             frame,
-            (x, y),
-            (x + w, y + h),
+            (smooth_x, smooth_y),
+            (smooth_x + smooth_w, smooth_y + smooth_h),
             (0, 255, 0),
-            2
+            3
         )
 
         cv2.putText(
             frame,
             "Face",
-            (x, y - 10),
+            (smooth_x, smooth_y - 10),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.7,
+            0.8,
             (0, 255, 0),
             2
         )
 
-    # ---------------- FPS ----------------
+    # Calculate FPS
     current_time = time.time()
-    fps = 1 / (current_time - previous_time)
-    previous_time = current_time
+    fps = 1 / (current_time - prev_time)
+    prev_time = current_time
 
     cv2.putText(
         frame,
@@ -95,15 +111,10 @@ while True:
         2
     )
 
-    # Show webcam
-    cv2.imshow("Real-Time Face Detection", frame)
+    cv2.imshow("Smooth Face Tracking", frame)
 
-    # Quit
     if cv2.waitKey(1) & 0xFF == ord("q"):
         break
 
-# -------------------------------------
-# Clean up
-# -------------------------------------
 cap.release()
 cv2.destroyAllWindows()
