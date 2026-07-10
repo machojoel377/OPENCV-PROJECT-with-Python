@@ -25,6 +25,8 @@ This project is part of my learning journey in Artificial Intelligence, Robotics
 * Python 3.12+ (or newer)
 * OpenCV (`opencv-python`)
 * NumPy
+* pillow
+* mediapipe
 
 ---
 
